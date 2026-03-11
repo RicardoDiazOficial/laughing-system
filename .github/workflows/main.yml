@@ -1,0 +1,58 @@
+name: VPS-EMERGENCIA-DIGITEL
+
+on:
+  workflow_dispatch:
+
+jobs:
+  vps-tunnel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: "1. Configurar Servidor SSH"
+        run: |
+          # Ponemos tu usuario y contraseña exigida
+          echo "runner:runnerpass!" | sudo chpasswd
+          
+          # Permitimos que te conectes con contraseña
+          sudo sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          sudo systemctl restart sshd
+          
+          echo "✅ Servidor SSH listo."
+          echo "👤 Usuario: runner"
+          echo "🔑 Clave: runnerpass!"
+
+      - name: "2. Túnel Directo sin Registro (Bore)"
+        run: |
+          # Descargamos Bore (alternativa a Ngrok que NO pide cuenta)
+          wget -q https://github.com/ekzhang/bore/releases/download/v0.5.1/bore-v0.5.1-x86_64-unknown-linux-musl.tar.gz
+          tar -xzf bore-v0.5.1-x86_64-unknown-linux-musl.tar.gz
+          
+          # Lanzamos el túnel al puerto 22 (SSH) y guardamos el log
+          nohup ./bore local 22 --to bore.pub > bore.log 2>&1 &
+          
+          # Esperamos 3 segundos a que nos asigne un puerto
+          sleep 3
+          
+          # Extraemos el número de puerto que nos regaló
+          PUERTO=$(cat bore.log | grep -o 'listening at bore.pub:[0-9]*' | cut -d':' -f2)
+          
+          echo "========================================="
+          echo "🚀 TU DIRECCIÓN DE EMERGENCIA ES:"
+          echo "bore.pub:$PUERTO"
+          echo "========================================="
+          echo "Pon esto en la App: bore.pub:$PUERTO@runner:runnerpass!"
+
+      - name: "3. Mantener Encendido (5h 45m)"
+        run: |
+          echo "⏳ Servidor de emergencia activo... Disfruta tus megas libres."
+          sleep 20700 
+
+      - name: "4. Relevo Automático"
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "🔄 Pasando el relevo..."
+          # Recuerda que el nombre del archivo debe coincidir (ej. emergencia.yml)
+          gh workflow run "emergencia.yml" --ref main
